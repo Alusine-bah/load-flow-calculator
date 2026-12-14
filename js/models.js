@@ -251,7 +251,43 @@ class PowerSystem {
 
     const errors = [];
 
+    // Validate model collection structures.
+    for (const field of [
+      "buses",
+      "lines",
+      "transformers",
+      "generators",
+      "shunts"
+    ]) {
+      const collection = this[field];
+
+      if (!Array.isArray(collection)) {
+        errors.push(`Invalid ${field} collection: expected an array.`);
+        continue;
+      }
+
+      for (let i = 0; i < collection.length; i++) {
+        const item = collection[i];
+
+        if (
+          item === null ||
+          typeof item !== "object" ||
+          Array.isArray(item)
+        ) {
+          errors.push(`Invalid ${field} entry at index ${i}.`);
+        }
+      }
+    }
+
+    if (errors.length > 0) {
+      return { valid: false, errors };
+    }
+
     // --------------------------------
+    const isValidBusId = id =>
+      Number.isSafeInteger(id) ||
+      (typeof id === "string" && id.trim().length > 0);
+
     // Bus checks
     // --------------------------------
 
@@ -263,11 +299,37 @@ class PowerSystem {
 
     for (const bus of this.buses) {
 
+      const validId =
+        Number.isSafeInteger(bus.id) ||
+        (
+          typeof bus.id === "string" &&
+          bus.id.trim().length > 0
+        );
+
+      if (!validId) {
+        errors.push("Invalid bus identifier.");
+        continue;
+      }
+
       if (ids.has(bus.id)) {
         errors.push(`Duplicate bus id ${bus.id}`);
       }
 
       ids.add(bus.id);
+
+      if (!Number.isFinite(bus.V) || bus.V <= 0) {
+        errors.push(`Invalid voltage magnitude at bus ${bus.id}.`);
+      }
+
+      if (!Number.isFinite(bus.delta)) {
+        errors.push(`Invalid voltage angle at bus ${bus.id}.`);
+      }
+
+      for (const field of ["Pgen", "Qgen", "Pload", "Qload"]) {
+        if (!Number.isFinite(bus[field])) {
+          errors.push(`Invalid ${field} at bus ${bus.id}.`);
+        }
+      }
 
       const allowedTypes = ["Slack", "PV", "PQ"];
 
@@ -310,6 +372,12 @@ class PowerSystem {
 
     for (const line of this.lines) {
 
+      if (!isValidBusId(line.from) || !isValidBusId(line.to)) {
+        errors.push("Line has invalid bus reference.");
+        continue;
+      }
+
+
       const fromExists =
         ids.has(line.from);
 
@@ -333,6 +401,25 @@ class PowerSystem {
         );
       }
 
+      if (line.from === line.to) {
+        errors.push(
+          `Line ${line.from}-${line.to} connects a bus to itself.`
+        );
+      }
+
+      if (
+        line.ratingMVA !== null &&
+        line.ratingMVA !== undefined &&
+        (
+          !Number.isFinite(line.ratingMVA) ||
+          line.ratingMVA <= 0
+        )
+      ) {
+        errors.push(
+          `Line ${line.from}-${line.to} has invalid MVA rating.`
+        );
+      }
+
       if (line.R === 0 && line.X === 0) {
         errors.push(
           `Line ${line.from}-${line.to} has zero impedance.`
@@ -346,6 +433,12 @@ class PowerSystem {
     // --------------------------------
 
     for (const transformer of this.transformers) {
+
+      if (!isValidBusId(transformer.from) || !isValidBusId(transformer.to)) {
+        errors.push("Transformer has invalid bus reference.");
+        continue;
+      }
+
 
       const fromExists =
         ids.has(transformer.from);
@@ -402,6 +495,83 @@ class PowerSystem {
       ) {
         errors.push(
           `Transformer ${transformer.from}-${transformer.to} has invalid MVA rating.`
+        );
+      }
+    }
+
+
+    // --------------------------------
+    // Generator checks
+    // --------------------------------
+
+    for (const generator of this.generators) {
+
+      if (!isValidBusId(generator.busId)) {
+        errors.push("Generator has invalid bus reference.");
+        continue;
+      }
+
+
+      if (!ids.has(generator.busId)) {
+        errors.push(
+          `Generator references unknown bus ${generator.busId}.`
+        );
+      }
+
+      if (!Number.isFinite(generator.P)) {
+        errors.push(
+          `Invalid generator active power at bus ${generator.busId}.`
+        );
+      }
+
+      if (
+        !Number.isFinite(generator.Vset) ||
+        generator.Vset <= 0
+      ) {
+        errors.push(
+          `Invalid generator voltage setpoint at bus ${generator.busId}.`
+        );
+      }
+
+      if (
+        !Number.isFinite(generator.Qmin) ||
+        !Number.isFinite(generator.Qmax) ||
+        generator.Qmin > generator.Qmax
+      ) {
+        errors.push(
+          `Invalid reactive-power limits at bus ${generator.busId}.`
+        );
+      }
+    }
+
+
+    // --------------------------------
+    // Independent shunt checks
+    // --------------------------------
+
+    for (const shunt of this.shunts) {
+
+      if (!isValidBusId(shunt.busId)) {
+        errors.push("Shunt has invalid bus reference.");
+        continue;
+      }
+
+
+      if (!ids.has(shunt.busId)) {
+        errors.push(
+          `Shunt references unknown bus ${shunt.busId}.`
+        );
+      }
+
+      if (!Number.isFinite(shunt.G)) {
+        errors.push(
+          `Invalid shunt conductance at bus ${shunt.busId}.`
+        );
+      }
+
+      if (!Number.isFinite(shunt.B)) {
+        errors.push(
+          `Invalid shunt susceptance at bus ${shunt.busId}.`
         );
       }
     }

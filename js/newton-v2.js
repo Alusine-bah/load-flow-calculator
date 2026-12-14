@@ -31,11 +31,21 @@ if (typeof window !== "undefined") {
 
 function solveNewtonV2(powerSystem) {
 
-  if (!powerSystem || !Array.isArray(powerSystem.buses)) {
+  if (
+    !powerSystem ||
+    !Array.isArray(powerSystem.buses) ||
+    typeof powerSystem.validate !== "function"
+  ) {
     throw new Error("Invalid PowerSystem V2 model.");
   }
 
-  const baseMVA = powerSystem.baseMVA || 100;
+  const validation = powerSystem.validate();
+
+  if (!validation.valid) {
+    throw new Error(validation.errors.join("; "));
+  }
+
+  const baseMVA = powerSystem.baseMVA;
 
   const system = {
 
@@ -78,13 +88,13 @@ function solveNewtonV2(powerSystem) {
 
       delta: bus.delta,
 
-      Pgen: bus.Pgen || 0,
+      Pgen: bus.Pgen ?? 0,
 
-      Qgen: bus.Qgen || 0,
+      Qgen: bus.Qgen ?? 0,
 
-      Pload: bus.Pload || 0,
+      Pload: bus.Pload ?? 0,
 
-      Qload: bus.Qload || 0
+      Qload: bus.Qload ?? 0
 
     });
 
@@ -109,7 +119,7 @@ function solveNewtonV2(powerSystem) {
 
       B: line.B,
 
-      G: line.G || 0,
+      G: line.G ?? 0,
 
       ratingMVA: line.ratingMVA ?? null
 
