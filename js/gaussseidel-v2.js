@@ -21,11 +21,21 @@ if (typeof window !== "undefined") {
 
 function solveGaussSeidelV2(powerSystem) {
 
-  if (!powerSystem || !Array.isArray(powerSystem.buses)) {
+  if (
+    !powerSystem ||
+    !Array.isArray(powerSystem.buses) ||
+    typeof powerSystem.validate !== "function"
+  ) {
     throw new Error("Invalid PowerSystem V2 model.");
   }
 
-  const baseMVA = powerSystem.baseMVA || 100;
+  const validation = powerSystem.validate();
+
+  if (!validation.valid) {
+    throw new Error(validation.errors.join("; "));
+  }
+
+  const baseMVA = powerSystem.baseMVA;
 
   // ======================================
   // Generator reactive limits
@@ -119,13 +129,13 @@ function solveGaussSeidelV2(powerSystem) {
 
       delta: bus.delta,
 
-      Pgen: bus.Pgen || 0,
+      Pgen: bus.Pgen ?? 0,
 
-      Qgen: bus.Qgen || 0,
+      Qgen: bus.Qgen ?? 0,
 
-      Pload: bus.Pload || 0,
+      Pload: bus.Pload ?? 0,
 
-      Qload: bus.Qload || 0
+      Qload: bus.Qload ?? 0
 
     });
 
@@ -150,7 +160,7 @@ function solveGaussSeidelV2(powerSystem) {
 
       B: line.B,
 
-      G: line.G || 0,
+      G: line.G ?? 0,
 
       ratingMVA: line.ratingMVA ?? null
 
@@ -175,9 +185,9 @@ function solveGaussSeidelV2(powerSystem) {
 
       X: transformer.X,
 
-      G: transformer.G || 0,
+      G: transformer.G ?? 0,
 
-      B: transformer.B || 0,
+      B: transformer.B ?? 0,
 
       tapRatio: transformer.tapRatio ?? 1.0,
 
@@ -200,9 +210,9 @@ function solveGaussSeidelV2(powerSystem) {
 
       busId: shunt.busId,
 
-      G: shunt.G || 0,
+      G: shunt.G ?? 0,
 
-      B: shunt.B || 0
+      B: shunt.B ?? 0
 
     });
 

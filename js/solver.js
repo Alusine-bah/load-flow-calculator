@@ -24,38 +24,48 @@ function solvePowerFlow(
 
 
   // -----------------------------------
-  // Validate power system before solving
+  // Validate and dispatch power system
   // -----------------------------------
 
-  if (
-    system &&
-    typeof system.validate === "function"
-  ) {
-
-    const result = system.validate();
-
-    if (!result.valid) {
-
-      return {
-        success: false,
-        method: options.method || "Newton-Raphson",
-        errors: result.errors
-      };
-
-    }
-
-  }
-
-
-  // -----------------------------------
-  // Dispatch to selected solver
-  // -----------------------------------
-
-  const method =
-    options.method || "Newton-Raphson";
-
+  let method = "Newton-Raphson";
 
   try {
+
+    if (
+      options === null ||
+      typeof options !== "object" ||
+      Array.isArray(options)
+    ) {
+      throw new Error("Invalid solver options: expected an object.");
+    }
+
+    method = options.method ?? "Newton-Raphson";
+
+    if (
+      method !== "Newton-Raphson" &&
+      method !== "Gauss-Seidel"
+    ) {
+      throw new Error("Invalid or unsupported power flow method.");
+    }
+
+    if (
+      !system ||
+      !Array.isArray(system.buses) ||
+      typeof system.validate !== "function"
+    ) {
+      throw new Error("Invalid PowerSystem V2 model.");
+    }
+
+    const validation = system.validate();
+
+    if (!validation.valid) {
+      return {
+        success: false,
+        method,
+        errors: validation.errors
+      };
+    }
+
 
     if (method === "Newton-Raphson") {
 

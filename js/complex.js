@@ -33,12 +33,31 @@ const C = {
   },
 
   div(a, b) {
-    const denom = b.re * b.re + b.im * b.im;
-    if (denom === 0) throw new Error("Complex division by zero");
-    return {
-      re: (a.re * b.re + a.im * b.im) / denom,
-      im: (a.im * b.re - a.re * b.im) / denom,
-    };
+    if (![a.re, a.im, b.re, b.im].every(Number.isFinite)) {
+      throw new Error("Complex division requires finite operands");
+    }
+
+    const scale = Math.max(Math.abs(b.re), Math.abs(b.im));
+
+    if (scale === 0) {
+      throw new Error("Complex division by zero");
+    }
+
+    const br = b.re / scale;
+    const bi = b.im / scale;
+    const denom = br * br + bi * bi;
+
+    const ar = a.re / scale;
+    const ai = a.im / scale;
+
+    const re = (ar * br + ai * bi) / denom;
+    const im = (ai * br - ar * bi) / denom;
+
+    if (!Number.isFinite(re) || !Number.isFinite(im)) {
+      throw new Error("Complex division exceeds numerical range");
+    }
+
+    return { re, im };
   },
 
   neg(a) {
