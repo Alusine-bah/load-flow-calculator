@@ -25,6 +25,9 @@ class LoadFlowResult {
 
     this.convergenceHistory = convergenceHistory;
 
+    // Transformer terminal flow and loading results.
+    this.transformerFlows = [];
+
 
     this.summary = {
 
