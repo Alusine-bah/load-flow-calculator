@@ -442,6 +442,19 @@ function solveGaussSeidelV2(powerSystem) {
 
   result.calculateSummary();
 
+  // Calculate transformer flows only for converged solutions.
+  if (result.converged && powerSystem.transformers.length > 0) {
+
+    const calculateFlows =
+      typeof module !== "undefined" && module.exports
+        ? require("./transformer-flow.js").calculateTransformerFlows
+        : window.calculateTransformerFlows;
+
+    result.transformerFlows =
+      calculateFlows(powerSystem, result);
+
+  }
+
   return result;
 
 }
